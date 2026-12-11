@@ -27,6 +27,19 @@
   ];
   window.EXPORT_HEADERS = EXPORT_HEADERS;
 
+  // Doprava Zásilkovna / Balíkovna (ZS or BA) – jediné platné ID šablony.
+  // Starší ID se při exportu i uložení automaticky převede na aktuální,
+  // stejně tak chybějící hodnota, aby v souboru vždy bylo správné ID.
+  const SHIPPING_ID = 2441141;
+  const LEGACY_SHIPPING_IDS = [2438895];
+  window.SHIPPING_ID = SHIPPING_ID;
+  window.normalizeShippingId = function (id) {
+    if (id == null || id === "") return SHIPPING_ID;
+    const n = parseInt(id, 10);
+    if (!Number.isFinite(n) || LEGACY_SHIPPING_IDS.includes(n)) return SHIPPING_ID;
+    return n;
+  };
+
   // Rozestup začátků aukcí mezi produkty v jednom exportu.
   const STAGGER_MINUTES = 2;
   window.EXPORT_STAGGER_MINUTES = STAGGER_MINUTES;
@@ -68,7 +81,8 @@
     rows.forEach((row, i) => {
       const numbered = Object.assign({}, row, {
         entityId: i + 1,
-        startingAt: aukroIso(window.exportStartFor(start, i))
+        startingAt: aukroIso(window.exportStartFor(start, i)),
+        shippingTemplateId: window.normalizeShippingId(row.shippingTemplateId)
       });
       // Uložený popis zůstává v databázi beze změny; jen do exportu jde
       // „&“ místo „&amp;“, stejně jako v souboru, který Aukro přijalo.

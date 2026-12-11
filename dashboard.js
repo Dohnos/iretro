@@ -16,9 +16,6 @@ let dashMeta = {};
 // ID dokumentů (_docId) ručně vybraných k exportu.
 const selectedIds = new Set();
 
-// Výchozí doprava (ZS or BA) – stejná jako v appce.
-const DEFAULT_SHIPPING_ID = "2438895";
-
 const container = document.getElementById("products-container");
 const searchInput = document.getElementById("search");
 const hideSoldInput = document.getElementById("hide-sold");
@@ -1249,8 +1246,8 @@ function openEdit(p, mode = "edit") {
 
   // Bez uložené dopravy nabídneme výchozí; neznámé ID (starší produkt)
   // do selectu doplníme, ať ho uložení omylem nepřepíše.
-  const shipping =
-    p.shipping_template_id != null ? String(p.shipping_template_id) : DEFAULT_SHIPPING_ID;
+  // Staré ID Zásilkovny/Balíkovny se převede na aktuální.
+  const shipping = String(window.normalizeShippingId(p.shipping_template_id));
   if (!Array.from(editShippingSelect.options).some((o) => o.value === shipping)) {
     const opt = document.createElement("option");
     opt.value = shipping;
@@ -1468,7 +1465,7 @@ function openDuplicate(src) {
     location: src.location || null,
     ext_id: `${src.location || ""} | ${newId}`,
     category_id: src.category_id != null ? src.category_id : null,
-    shipping_template_id: src.shipping_template_id != null ? src.shipping_template_id : null,
+    shipping_template_id: window.normalizeShippingId(src.shipping_template_id),
     images: imagesOf(src).join(" "),
     image_list: imagesOf(src).slice(),
     priority_listing: !!src.priority_listing,
@@ -1588,7 +1585,9 @@ function toExportRow(p) {
     duration: r.duration != null ? r.duration : 7,
     reexposeType: r.reexposeType != null ? r.reexposeType : 0,
     location: r.location || JSON.stringify({ countryCode: "CZ", postCode: "789 01", city: "Zvole" }),
-    shippingTemplateId: p.shipping_template_id != null ? p.shipping_template_id : r.shippingTemplateId,
+    shippingTemplateId: window.normalizeShippingId(
+      p.shipping_template_id != null ? p.shipping_template_id : r.shippingTemplateId
+    ),
     shippingPayer: r.shippingPayer || "buyer",
     images: p.images != null ? p.images : r.images,
     bestOffer: r.bestOffer != null ? r.bestOffer : 1,

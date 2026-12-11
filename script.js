@@ -6,7 +6,7 @@ const CLOUDINARY_UPLOAD_URL = window.CLOUDINARY_UPLOAD_URL;
 const CLOUDINARY_UPLOAD_PRESET = window.CLOUDINARY_UPLOAD_PRESET;
 
 // Výchozí doprava (ZS or BA). Po každém produktu se výběr vrací sem.
-const DEFAULT_SHIPPING_ID = "2438895";
+const DEFAULT_SHIPPING_ID = String(window.SHIPPING_ID);
 
 /* ---------------------------------
    Proměnné
@@ -1116,7 +1116,7 @@ async function finish() {
     duration: p.duration,
     reexposeType: p.reexposeType,
     location: p.location,
-    shippingTemplateId: p.shippingTemplateId,
+    shippingTemplateId: window.normalizeShippingId(p.shippingTemplateId),
     shippingPayer: p.shippingPayer,
     images: p.images,
     bestOffer: p.bestOffer,
@@ -1230,7 +1230,7 @@ async function syncProductsToFirestore(products, excelUrl) {
           location: p.locationName || null,
           ext_id: p.extId,
           category_id: p.categoryId,
-          shipping_template_id: p.shippingTemplateId,
+          shipping_template_id: window.normalizeShippingId(p.shippingTemplateId),
           images: p.images,
           image_list: p.images ? p.images.split(" ").filter(Boolean) : [],
           priority_listing: !!p.priorityListing,
