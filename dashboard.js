@@ -127,6 +127,41 @@ async function loadProducts() {
   updateStats();
   animateNextRender = true;
   render();
+
+  migrateLegacyShipping();
+}
+
+/* --- Jednorázová oprava dopravy v databázi ---
+   Produkty se starým ID Zásilkovny/Balíkovny (viz export.js) se přepíšou
+   na aktuální ID – sloupec i kopie v "raw" pro export. Spouští se při
+   každém načtení, ale zapisuje jen to, co ještě staré ID má. */
+async function migrateLegacyShipping() {
+  const ops = [];
+  const fixed = [];
+  allProducts.forEach((p) => {
+    const data = {};
+    if (window.isLegacyShippingId(p.shipping_template_id)) {
+      data.shipping_template_id = window.SHIPPING_ID;
+    }
+    if (p.raw && window.isLegacyShippingId(p.raw.shippingTemplateId)) {
+      data["raw.shippingTemplateId"] = window.SHIPPING_ID;
+    }
+    if (!Object.keys(data).length) return;
+    ops.push({ ref: window.db.collection("products").doc(p._docId), data });
+    fixed.push(p);
+  });
+  if (!ops.length) return;
+  try {
+    await commitOps(ops);
+  } catch (e) {
+    showStatus("Nepodařilo se přepsat staré ID dopravy: " + (e.message || e), "error");
+    return;
+  }
+  fixed.forEach((p) => {
+    if (window.isLegacyShippingId(p.shipping_template_id)) p.shipping_template_id = window.SHIPPING_ID;
+    if (p.raw && window.isLegacyShippingId(p.raw.shippingTemplateId)) p.raw.shippingTemplateId = window.SHIPPING_ID;
+  });
+  showStatus(`ID dopravy přepsáno na ${window.SHIPPING_ID} u ${fixed.length} produktů.`, "success", 6000);
 }
 
 // Řazení: nejnovější nahoře; při shodném čase (hromadný import) podle čísla ID sestupně

@@ -33,6 +33,9 @@
   const SHIPPING_ID = 2441141;
   const LEGACY_SHIPPING_IDS = [2438895];
   window.SHIPPING_ID = SHIPPING_ID;
+  window.isLegacyShippingId = function (id) {
+    return id != null && LEGACY_SHIPPING_IDS.includes(parseInt(id, 10));
+  };
   window.normalizeShippingId = function (id) {
     if (id == null || id === "") return SHIPPING_ID;
     const n = parseInt(id, 10);
