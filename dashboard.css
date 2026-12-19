@@ -1719,8 +1719,105 @@
   border-color: var(--inverse-bg);
   color: var(--inverse-fg);
 }
-.queue-cat-search .category-list {
-  margin-bottom: 0;
+.queue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.queue-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-chip .icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+.queue-chip.is-on .icon {
+  opacity: 1;
+}
+
+/* Celý seznam kategorií – rozbalený, hledání ho zužuje */
+.queue-cat-list {
+  position: relative; /* offsetTop řádků se počítá od seznamu (posun na vybranou) */
+  max-height: 320px;
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.queue-cat-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.queue-cat-group .icon {
+  width: 14px;
+  height: 14px;
+}
+.queue-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+.queue-cat-row:last-child {
+  border-bottom: 0;
+}
+.queue-cat-row:hover {
+  background: var(--surface);
+}
+.queue-cat-name {
+  flex: 1;
+  min-width: 0;
+}
+.queue-cat-row small {
+  color: var(--faint);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+.queue-cat-row mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.queue-cat-row.is-on {
+  background: var(--inverse-bg);
+  color: var(--inverse-fg);
+  font-weight: 600;
+}
+.queue-cat-list .empty {
+  padding: 16px 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .queue-done {
@@ -1753,6 +1850,9 @@
   .queue-main-photo {
     aspect-ratio: 4 / 3;
     max-height: 32vh;
+  }
+  .queue-cat-list {
+    max-height: 280px;
   }
   .queue-cta-text small {
     display: none;

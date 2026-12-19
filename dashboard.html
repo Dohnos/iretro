@@ -46,9 +46,6 @@
       <a href="index.html?rezim=zpetne" class="btn btn--ghost">
         <i data-icon="history"></i> Přidat zpětně
       </a>
-      <a href="index.html?rezim=rychle" class="btn btn--ghost" title="Rychlé přidání v terénu: jen fotky, název a poznámka">
-        <i data-icon="zap"></i> Rychle
-      </a>
       <span class="dash-actions-gap"></span>
       <button id="bulk-sold-btn" class="btn btn--ghost" title="Vlož názvy prodaných aukcí a označ je najednou">
         <i data-icon="check-square"></i> Hromadně prodané
@@ -334,8 +331,11 @@
               <div id="queue-cat-chosen" class="queue-cat-chosen is-hidden"></div>
               <div id="queue-cat-suggest" class="queue-chips"></div>
               <div class="queue-cat-search">
-                <input id="queue-cat-search" type="search" class="input" placeholder="Hledej jinou kategorii…" autocomplete="off" />
-                <div id="queue-cat-list" class="category-list is-hidden"></div>
+                <div class="search">
+                  <i data-icon="search"></i>
+                  <input id="queue-cat-search" type="search" class="input" placeholder="Hledej kategorii…" autocomplete="off" />
+                </div>
+                <div id="queue-cat-list" class="queue-cat-list" role="listbox" aria-label="Kategorie"></div>
               </div>
             </div>
           </div>

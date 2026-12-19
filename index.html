@@ -55,6 +55,9 @@
       <span id="status-text" class="status-text">Začni zadáním ID produktu</span>
     </div>
 
+    <!-- Rychlé přidání: produkty, které se na pozadí nepodařilo uložit -->
+    <div id="quick-failed" class="quick-failed is-hidden" role="alert"></div>
+
     <!-- Krok 0: ID produktu -->
     <section id="shop-selection" class="panel step">
       <div class="panel-head">
@@ -128,7 +131,7 @@
         <h1 class="panel-title" id="photo-step-title">Nafoť fotky</h1>
       </div>
 
-      <div class="stack">
+      <div class="stack" id="photo-buttons">
         <button id="take-photo-btn" class="btn btn--block">
           <i data-icon="camera"></i> Nafotit fotku
         </button>

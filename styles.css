@@ -1263,3 +1263,37 @@ html.has-modal body {
     font-size: 1.32rem;
   }
 }
+
+/* Rychlé přidání: neuložené produkty (chyba při ukládání na pozadí) */
+.quick-failed {
+  margin: -6px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--fg);
+  border-radius: var(--radius-sm);
+  animation: rise 0.3s var(--ease);
+}
+.quick-failed-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.quick-failed-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.quick-failed-info {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+.quick-failed-info small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.76rem;
+}

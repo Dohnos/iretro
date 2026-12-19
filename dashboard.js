@@ -2244,7 +2244,6 @@ function renderQueueItem() {
   queuePriceInput.value = p.price != null ? p.price : "";
   queueCat = p.category_id != null && p.category_id !== "" ? String(p.category_id) : null;
   queueCatSearch.value = "";
-  queueCatList.classList.add("is-hidden");
   renderQueueCategory();
   renderQueuePriceHint();
 
@@ -2312,18 +2311,18 @@ function renderQueuePriceHint() {
 function chooseQueueCategory(id) {
   queueCat = id ? String(id) : null;
   queueCatSearch.value = "";
-  queueCatList.classList.add("is-hidden");
   queueErrorElem.textContent = "";
   renderQueueCategory();
   renderQueuePriceHint(); // návrh ceny bere v potaz i kategorii
 }
 
-function queueChip(id, extraClass) {
+function queueChip(id, extraClass, iconName, hint) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "queue-chip" + (extraClass ? " " + extraClass : "") + (queueCat === id ? " is-on" : "");
-  b.textContent = categoryName(id);
-  b.title = `ID ${id}`;
+  b.innerHTML = window.icon(iconName) + "<span></span>";
+  b.querySelector("span").textContent = categoryName(id);
+  b.title = `${hint} · ID ${id}`;
   b.addEventListener("click", () => chooseQueueCategory(queueCat === id ? null : id));
   return b;
 }
@@ -2345,47 +2344,43 @@ function renderQueueCategory() {
     queueCatChosen.appendChild(x);
   }
 
-  // Návrhy: podle podobného názvu, pak naposledy použité.
-  const suggested = suggestCategories(queueNameInput.value);
-  const recent = recentCategories(5 + suggested.length).filter((id) => !suggested.includes(id)).slice(0, 5);
+  // Rychlá volba: 1 návrh podle podobného názvu + 2 naposledy použité.
+  const suggested = suggestCategories(queueNameInput.value, 1);
+  const recent = recentCategories(3).filter((id) => !suggested.includes(id)).slice(0, 2);
   queueCatSuggest.innerHTML = "";
-  if (suggested.length) {
-    const lab = document.createElement("span");
-    lab.className = "queue-chips-label";
-    lab.innerHTML = window.icon("star") + "Návrh";
-    queueCatSuggest.appendChild(lab);
-    suggested.forEach((id) => queueCatSuggest.appendChild(queueChip(id, "is-suggested")));
-  }
-  if (recent.length) {
-    const lab = document.createElement("span");
-    lab.className = "queue-chips-label";
-    lab.innerHTML = window.icon("clock") + "Naposledy";
-    queueCatSuggest.appendChild(lab);
-    recent.forEach((id) => queueCatSuggest.appendChild(queueChip(id)));
-  }
+  suggested.forEach((id) => queueCatSuggest.appendChild(queueChip(id, "is-suggested", "star", "Návrh")));
+  recent.forEach((id) => queueCatSuggest.appendChild(queueChip(id, "", "clock", "Naposledy")));
+
+  renderQueueCatList();
 }
 
+// Celý seznam kategorií (rozbalený), hledání ho jen zužuje.
 function renderQueueCatList() {
   const q = queueCatSearch.value.trim().toLowerCase();
   queueCatList.innerHTML = "";
-  queueCatList.classList.toggle("is-hidden", !q);
-  if (!q) return;
   let shown = 0;
+  let selectedEl = null;
   categoryGroups.forEach((group) => {
-    if (shown >= 40) return;
-    const hits = (group.cats || []).filter((c) => c.name.toLowerCase().includes(q));
+    const groupHit = q && String(group.name || "").toLowerCase().includes(q);
+    const hits = (group.cats || []).filter((c) => !q || groupHit || c.name.toLowerCase().includes(q));
     if (!hits.length) return;
     const groupEl = document.createElement("div");
-    groupEl.className = "category-group";
+    groupEl.className = "queue-cat-group";
     groupEl.innerHTML = window.icon("folder");
     groupEl.appendChild(document.createTextNode(group.name));
     queueCatList.appendChild(groupEl);
-    hits.slice(0, 40 - shown).forEach((cat) => {
+    hits.forEach((cat) => {
+      const on = queueCat === String(cat.id);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.textContent = cat.name;
-      btn.addEventListener("click", () => chooseQueueCategory(cat.id));
+      btn.className = "queue-cat-row" + (on ? " is-on" : "");
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.innerHTML = `<span class="queue-cat-name">${highlightMatch(cat.name, q)}</span>` +
+        (on ? window.icon("check") : `<small>${cat.id}</small>`);
+      btn.addEventListener("click", () => chooseQueueCategory(on ? null : cat.id));
       queueCatList.appendChild(btn);
+      if (on) selectedEl = btn;
       shown++;
     });
   });
@@ -2393,10 +2388,23 @@ function renderQueueCatList() {
     const none = document.createElement("p");
     none.className = "empty";
     none.textContent = categoryGroups.length
-      ? "Žádné kategorie nenalezeny."
+      ? "Žádná kategorie neodpovídá hledání."
       : "Kategorie se nepodařilo načíst (MapaKat.txt).";
     queueCatList.appendChild(none);
   }
+  // Vybraná kategorie ať je v seznamu vidět; při hledání od začátku.
+  if (selectedEl && !q) queueCatList.scrollTop = selectedEl.offsetTop - queueCatList.clientHeight / 2;
+  else queueCatList.scrollTop = 0;
+}
+
+// Zvýrazní hledaný text v názvu (bez diakritiky se nehledá – stejně jako dřív).
+function highlightMatch(text, q) {
+  const safe = escapeHtml(text);
+  if (!q) return safe;
+  const i = text.toLowerCase().indexOf(q);
+  if (i < 0) return safe;
+  return escapeHtml(text.slice(0, i)) + "<mark>" + escapeHtml(text.slice(i, i + q.length)) + "</mark>" +
+    escapeHtml(text.slice(i + q.length));
 }
 
 function setQueueBusy(busy) {
@@ -2546,7 +2554,8 @@ queuePriceInput.addEventListener("keydown", (e) => {
 queueCatSearch.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   e.preventDefault();
-  const first = queueCatList.querySelector("button");
+  // Enter: při hledání vybere první výsledek, jinak uloží.
+  const first = queueCatSearch.value.trim() && queueCatList.querySelector(".queue-cat-row");
   if (first) first.click();
   else if (queueCat) saveQueueItem();
 });

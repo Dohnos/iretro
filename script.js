@@ -284,8 +284,12 @@ function applyEntryModeUI() {
   }
 
   if (photoStepTitle) {
-    photoStepTitle.textContent = retro ? "Vyber fotky" : "Nafoť fotky";
+    photoStepTitle.textContent = retro ? "Vyber fotky" : quick ? "Nafoť fotku" : "Nafoť fotky";
   }
+  // Rychlý režim: foťák se spouští sám, velká tlačítka nejsou potřeba
+  // (pro další fotku nebo po zrušení je v náhledech dlaždice „Vyfotit“).
+  const photoButtons = document.getElementById("photo-buttons");
+  if (photoButtons) photoButtons.classList.toggle("is-hidden", quick);
   if (photoCountLabel) {
     photoCountLabel.textContent = retro ? "Vybráno:" : "Nafoceno:";
   }
@@ -625,6 +629,11 @@ function renderPhotoPreview() {
     photos.forEach((file, index) => box.appendChild(buildPhotoTile(file, index)));
   });
 
+  if (photoPreview && isQuickMode() && photos.length < MAX_PHOTOS) {
+    photoPreview.appendChild(
+      buildAddPhotoTile("camera", photos.length ? "Další fotka" : "Vyfotit", () => photoInput.click())
+    );
+  }
   if (photoPreviewDetails && photos.length < MAX_PHOTOS) {
     photoPreviewDetails.appendChild(
       buildAddPhotoTile("camera", "Vyfotit", () => photoInput.click())
@@ -679,7 +688,8 @@ async function handleSelectedPhotos(fileList) {
   // Z kroku fotek jdeme rovnou na detaily, jakmile jsou povinné fotky hotové
   // (další jdou přidat tam). Přidávání přímo z detailů krok nemění.
   const addedInDetails = currentStep === 2;
-  const advance = currentStep === 1 && added > 0 && photos.length >= BASE_PHOTOS;
+  const advanceAt = isQuickMode() ? 1 : BASE_PHOTOS;
+  const advance = currentStep === 1 && added > 0 && photos.length >= advanceAt;
   if (advance) showStep(2);
 
   if (skipped) {
@@ -1101,15 +1111,33 @@ async function addProduct() {
 /* ---------------------------------
    Rychlé přidání (režim „Rychle“)
    Jen fotky, název, umístění a poznámka. Produkt
-   se hned zapíše do databáze s draft: true – v
+   se zapíše do databáze s draft: true – v
    dashboardu ho najdeš ve frontě „K dokončení“,
    kde doplníš cenu a kategorii. Do exportu se
    nedostane, dokud není dokončený.
------------------------------------*/
-// Po chybě zápisu (síť) se už nahrané fotky při dalším pokusu nenahrávají znovu.
-let quickUpload = null; // { files: [...], urls: [...] }
 
-async function addQuickProduct() {
+   „Uložit a další“ hned otevře foťák pro další
+   produkt a nahrání fotek + zápis běží na pozadí.
+   (Foťák jde otevřít jen přímo z kliknutí, proto
+   se nečeká na dokončení uložení.) Co se uložit
+   nepovede, zůstane v seznamu „Neuloženo“ nahoře
+   s tlačítkem Zkusit znovu.
+-----------------------------------*/
+const quickSaving = new Map();  // productId -> úloha, která se právě ukládá
+const quickFailed = [];         // úlohy, které se uložit nepovedlo
+const quickFailedBox = document.getElementById("quick-failed");
+
+// Otevře foťák (jen v rychlém režimu). Volat přímo z kliknutí uživatele.
+function openQuickCamera() {
+  if (!isQuickMode() || photoLimitReached()) return;
+  try {
+    photoInput.click();
+  } catch (e) {
+    /* prohlížeč foťák nepustil – zůstane dlaždice „Vyfotit“ */
+  }
+}
+
+function addQuickProduct() {
   const name = document.getElementById("product-name").value.trim();
   const location = document.getElementById("product-location").value.trim();
   const noteResult = buildNoteFromForm();
@@ -1137,72 +1165,119 @@ async function addQuickProduct() {
     return;
   }
 
-  const addBtn = document.getElementById("add-product-btn");
-  addBtn.classList.add("is-loading");
-  progressBar.classList.remove("is-hidden");
+  // Úloha si vezme vše, co potřebuje; formulář je hned volný pro další produkt.
+  const job = {
+    productId: currentProductId,
+    name,
+    location,
+    note: noteResult.text,
+    files: photos.slice(),
+    urls: null,          // po nahrání fotek – při opakování se nenahrávají znovu
+    dateAdded: getEffectiveDateString(),
+    createdAt: getEffectiveCreatedAtISO()
+  };
 
+  rememberLocation(location);
+  advanceProductId();
+  resetProductForm();
+  ["product-name", "product-location"].forEach((id) => renderInputHistory(id));
+  showStep(1);
+  openQuickCamera();
+
+  saveQuickJob(job);
+}
+
+async function saveQuickJob(job) {
+  quickSaving.set(job.productId, job);
+  updateStatus(`Ukládám ${job.productId} na pozadí… Mezitím foť další.`, "progress");
   try {
-    const productId = currentProductId;
     const col = window.db.collection("products");
 
     // Pojistka: ID mohl mezitím dostat produkt z jiného zařízení.
-    const existing = await col.doc(productId).get();
+    const existing = await col.doc(job.productId).get();
     if (existing.exists) {
-      updateStatus(
-        `ID ${productId} už v databázi je. Vrať se na první krok a pokračuj od dalšího volného ID.`,
-        "error"
-      );
-      return;
+      throw Object.assign(new Error(`ID ${job.productId} už v databázi je`), { idTaken: true });
     }
 
-    const sameFiles =
-      quickUpload &&
-      quickUpload.files.length === photos.length &&
-      quickUpload.files.every((f, i) => f === photos[i]);
-    let photoUrls;
-    if (sameFiles) {
-      photoUrls = quickUpload.urls;
-      progressBar.value = 100;
-    } else {
-      photoUrls = [];
-      progressBar.value = 0;
-      for (let i = 0; i < photos.length; i++) {
-        updateStatus(`Nahrávám obrázek ${i + 1}/${photos.length}...`, "progress");
-        photoUrls.push(await window.uploadImageToCloudinary(photos[i], i + 1));
-        progressBar.value = Math.round(((i + 1) / photos.length) * 100);
+    if (!job.urls) {
+      const urls = [];
+      for (let i = 0; i < job.files.length; i++) {
+        urls.push(await window.uploadImageToCloudinary(job.files[i], i + 1));
       }
-      quickUpload = { files: photos.slice(), urls: photoUrls };
+      job.urls = urls;
     }
 
-    updateStatus("Ukládám do databáze…", "progress");
     const product = buildAppProduct({
-      productId,
-      name,
-      location,
-      note: noteResult.text,
-      photoUrls
+      productId: job.productId,
+      name: job.name,
+      location: job.location,
+      note: job.note,
+      photoUrls: job.urls
     });
-    await col.doc(productId).set(
+    // Datum podle chvíle, kdy se produkt přidal (ne kdy se dokončilo nahrávání).
+    product.dateAdded = job.dateAdded;
+    product.createdAt = job.createdAt;
+    await col.doc(job.productId).set(
       Object.assign(productToFirestoreDoc(product, null), { draft: true })
     );
 
-    quickUpload = null;
-    rememberLocation(location);
+    quickSaving.delete(job.productId);
     bumpQuickCount();
-    advanceProductId();
-    resetProductForm();
-    ["product-name", "product-location"].forEach((id) => renderInputHistory(id));
-    showStep(1);
     updateDailyCountDisplay();
-    updateStatus(
-      `${productId} uložen ke zpracování. Nafoť další produkt (${currentProductId}).`,
-      "success"
-    );
+    updateStatus(`${job.productId} uložen ke zpracování ✓`, "success");
   } catch (error) {
-    updateStatus(`Uložení selhalo: ${error.message || error}. Zkus to znovu.`, "error");
-  } finally {
-    addBtn.classList.remove("is-loading");
+    quickSaving.delete(job.productId);
+    job.error = error.idTaken
+      ? `${error.message} – zahoď ho, nebo vyber v prvním kroku jiné ID.`
+      : `${error.message || error}`;
+    if (!quickFailed.includes(job)) quickFailed.push(job);
+    updateStatus(`${job.productId} se nepodařilo uložit. Najdeš ho nahoře v „Neuloženo“.`, "error");
   }
+  renderQuickFailed();
+}
+
+// Seznam neuložených produktů s tlačítky Zkusit znovu / Zahodit.
+function renderQuickFailed() {
+  if (!quickFailedBox) return;
+  quickFailedBox.innerHTML = "";
+  quickFailedBox.classList.toggle("is-hidden", !quickFailed.length);
+  if (!quickFailed.length) return;
+
+  const head = document.createElement("p");
+  head.className = "quick-failed-head";
+  head.innerHTML = window.icon("alert") + "<span></span>";
+  head.querySelector("span").textContent =
+    `Neuloženo: ${window.pluralCz(quickFailed.length, "produkt", "produkty", "produktů")}`;
+  quickFailedBox.appendChild(head);
+
+  quickFailed.forEach((job) => {
+    const row = document.createElement("div");
+    row.className = "quick-failed-row";
+    row.innerHTML = `
+      <span class="quick-failed-info"><b></b> <span></span><small></small></span>
+      <button type="button" class="btn btn--sm quick-retry">Zkusit znovu</button>
+      <button type="button" class="btn btn--ghost btn--sm btn--icon quick-drop" title="Zahodit" aria-label="Zahodit"></button>`;
+    row.querySelector("b").textContent = job.productId;
+    row.querySelector(".quick-failed-info > span").textContent = job.name;
+    row.querySelector("small").textContent = job.error || "";
+    row.querySelector(".quick-drop").innerHTML = window.icon("trash");
+    row.querySelector(".quick-retry").addEventListener("click", (e) => {
+      e.currentTarget.classList.add("is-loading");
+      quickFailed.splice(quickFailed.indexOf(job), 1);
+      saveQuickJob(job);
+    });
+    row.querySelector(".quick-drop").addEventListener("click", async () => {
+      const ok = await showConfirmModal({
+        title: `Zahodit ${job.productId}?`,
+        text: "Produkt se neuloží a jeho fotky se ztratí.",
+        confirmLabel: "Zahodit"
+      });
+      if (!ok) return;
+      quickFailed.splice(quickFailed.indexOf(job), 1);
+      renderQuickFailed();
+    });
+    quickFailedBox.appendChild(row);
+  });
 }
 
 /* ---------------------------------
@@ -1602,6 +1677,8 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
 
       showStep(newStep);
       updateStatus(STEP_HINTS[newStep]);
+      // Rychlý režim: rovnou foťák (z kliknutí na „Dál“, jinak ho prohlížeč nepustí).
+      if (fromStep === 0 && isNext && photos.length === 0) openQuickCamera();
     }
   });
 });
@@ -1642,6 +1719,7 @@ const confirmBackdrop = confirmModal.querySelector(".modal-background");
 -----------------------------------*/
 function hasUnsavedWork() {
   if (photos.length > 0) return true;
+  if (quickSaving.size || quickFailed.length) return true;
   const products = JSON.parse(localStorage.getItem("products")) || [];
   return products.some((p) => !p.syncedToDb);
 }
