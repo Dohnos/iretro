@@ -46,6 +46,9 @@
       <a href="index.html?rezim=zpetne" class="btn btn--ghost">
         <i data-icon="history"></i> Přidat zpětně
       </a>
+      <a href="index.html?rezim=rychle" class="btn btn--ghost" title="Rychlé přidání v terénu: jen fotky, název a poznámka">
+        <i data-icon="zap"></i> Rychle
+      </a>
       <span class="dash-actions-gap"></span>
       <button id="bulk-sold-btn" class="btn btn--ghost" title="Vlož názvy prodaných aukcí a označ je najednou">
         <i data-icon="check-square"></i> Hromadně prodané
@@ -90,6 +93,16 @@
         <span class="update-dot"></span>Hromadně prodané <b id="upd-sold-date">–</b>
       </span>
     </div>
+
+    <!-- Výzva: produkty z rychlého přidání čekají na cenu a kategorii -->
+    <button type="button" id="queue-cta" class="queue-cta is-hidden">
+      <span class="queue-cta-icon"><i data-icon="zap"></i></span>
+      <span class="queue-cta-text">
+        <strong id="queue-cta-title">K dokončení</strong>
+        <small>Doplň cenu a kategorii – produkt po produktu</small>
+      </span>
+      <span class="queue-cta-go">Dokončit <i data-icon="arrow-right"></i></span>
+    </button>
 
     <!-- Hledání + filtr + výběr -->
     <div class="dash-toolbar">
@@ -272,6 +285,87 @@
             <button type="button" id="export-cancel-btn" class="btn btn--ghost">Zrušit</button>
             <button type="button" id="export-confirm-btn" class="btn">
               <i data-icon="download"></i> <span id="export-confirm-text">Stáhnout CSV</span>
+            </button>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fronta „K dokončení“: produkty z rychlého přidání jeden po druhém -->
+  <div id="queue-modal" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-content queue-modal-content">
+      <div class="box">
+        <div class="queue-head">
+          <p class="modal-title">Dokončení produktů</p>
+          <span class="queue-step" id="queue-step">1 / 1</span>
+          <button type="button" id="queue-close-x" class="btn btn--ghost btn--icon btn--sm" title="Zavřít" aria-label="Zavřít">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div class="queue-bar" aria-hidden="true"><span id="queue-bar-fill"></span></div>
+
+        <!-- Jeden produkt -->
+        <div id="queue-item" class="queue-item">
+          <div class="queue-photos">
+            <button type="button" id="queue-main-photo" class="queue-main-photo" title="Zvětšit fotky"></button>
+            <div id="queue-thumbs" class="queue-thumbs"></div>
+          </div>
+
+          <div class="queue-info">
+            <div class="field">
+              <label for="queue-name" class="label">
+                Název <span class="queue-id" id="queue-id">—</span>
+              </label>
+              <input id="queue-name" type="text" class="input" autocomplete="off" />
+            </div>
+            <div class="queue-meta" id="queue-meta"></div>
+
+            <div class="field">
+              <label for="queue-price" class="label">Cena (Kč)</label>
+              <input id="queue-price" type="number" inputmode="numeric" class="input queue-price"
+                     placeholder="Cena v Kč" autocomplete="off" enterkeyhint="next" />
+              <div id="queue-price-hint" class="price-hint is-hidden"></div>
+            </div>
+
+            <div class="field">
+              <span class="label">Kategorie</span>
+              <div id="queue-cat-chosen" class="queue-cat-chosen is-hidden"></div>
+              <div id="queue-cat-suggest" class="queue-chips"></div>
+              <div class="queue-cat-search">
+                <input id="queue-cat-search" type="search" class="input" placeholder="Hledej jinou kategorii…" autocomplete="off" />
+                <div id="queue-cat-list" class="category-list is-hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Konec fronty -->
+        <div id="queue-done" class="queue-done is-hidden">
+          <div class="queue-done-icon"><i data-icon="check-circle"></i></div>
+          <p class="modal-title" id="queue-done-title">Hotovo!</p>
+          <p class="modal-text" id="queue-done-text"></p>
+          <div class="modal-actions">
+            <button type="button" id="queue-again-btn" class="btn btn--ghost is-hidden">
+              <i data-icon="undo"></i> Projít přeskočené
+            </button>
+            <button type="button" id="queue-finish-btn" class="btn">Zavřít</button>
+          </div>
+        </div>
+
+        <p id="queue-error" class="edit-error" role="alert"></p>
+
+        <div class="edit-modal-buttons" id="queue-buttons">
+          <button type="button" id="queue-more-btn" class="btn btn--ghost btn--sm" title="Otevře celou úpravu (fotky, poznámka, doprava…)">
+            <i data-icon="pencil"></i><span class="btn-label">Upravit vše</span>
+          </button>
+          <span class="edit-modal-buttons-right">
+            <button type="button" id="queue-skip-btn" class="btn btn--ghost" title="Přeskočit – zůstane ve frontě" aria-label="Přeskočit">
+              <span class="btn-label">Přeskočit</span><i data-icon="arrow-right"></i>
+            </button>
+            <button type="button" id="queue-save-btn" class="btn">
+              <i data-icon="check"></i> <span id="queue-save-text">Uložit a další</span>
             </button>
           </span>
         </div>

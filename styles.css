@@ -624,9 +624,10 @@ code {
    -------------------------------------------------------------------------- */
 .mode-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
+
 .mode-card {
   position: relative;
   display: flex;
@@ -671,7 +672,22 @@ code {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
-
+/* Tři karty vedle sebe se na úzký telefon vejdou jen zmenšené. */
+@media (max-width: 420px) {
+  .mode-switch {
+    gap: 7px;
+  }
+  .mode-card {
+    padding: 11px 10px;
+  }
+  .mode-title {
+    gap: 6px;
+    font-size: 0.86rem;
+  }
+  .mode-desc {
+    font-size: 0.72rem;
+  }
+}
 /* --------------------------------------------------------------------------
    Poznámka k předmětu – přepínač variant + šablona s doplňovanými poli
    -------------------------------------------------------------------------- */

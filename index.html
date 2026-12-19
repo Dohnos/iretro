@@ -76,6 +76,11 @@
             <span class="mode-title"><i data-icon="history"></i> Zpětně</span>
             <span class="mode-desc">Fotky už mám v mobilu</span>
           </label>
+          <label class="mode-card" for="mode-quick">
+            <input type="radio" name="entry-mode" id="mode-quick" value="quick" />
+            <span class="mode-title"><i data-icon="zap"></i> Rychle</span>
+            <span class="mode-desc">Zbytek doladím doma</span>
+          </label>
         </div>
       </div>
 
@@ -182,8 +187,8 @@
         <div id="name-history" class="input-history"></div>
       </div>
 
-      <!-- Cena -->
-      <div class="field">
+      <!-- Cena (v rychlém režimu skrytá – doplní se v dashboardu) -->
+      <div class="field full-only">
         <label for="product-price" class="label">Cena</label>
         <div class="control">
           <input id="product-price" type="number" inputmode="numeric" class="input" placeholder="Cena v Kč" autocomplete="off" />
@@ -255,7 +260,7 @@
       </div>
 
       <!-- Výběr kategorie -->
-      <div class="field">
+      <div class="field full-only">
         <span class="label">Kategorie</span>
         <button id="category-btn" type="button" class="btn btn--ghost btn--block">
           <span id="category-btn-text">Vybrat kategorii</span>
@@ -264,7 +269,7 @@
       </div>
 
       <!-- Výběr dopravy -->
-      <div class="field">
+      <div class="field full-only">
         <label class="label" for="shippingMethod">Doprava</label>
         <select id="shippingMethod" class="select">
           <option value="2441141" selected>ZS or BA (ID 2441141)</option>
@@ -275,7 +280,7 @@
       </div>
 
       <!-- Propagace -->
-      <div class="field">
+      <div class="field full-only">
         <span class="label">Propagace <small>volitelné</small></span>
         <div class="promo-container">
           <label class="promo-card" for="promo-priority">
@@ -309,7 +314,7 @@
       <progress id="progress-bar" class="upload-progress is-hidden" value="0" max="100">0%</progress>
 
       <button id="add-product-btn" class="btn btn--block">
-        <i data-icon="check"></i> Přidat produkt
+        <i data-icon="check"></i> <span id="add-product-text">Přidat produkt</span>
       </button>
       <p id="daily-count" class="daily-count">(Dnes přidáno: 0 produktů)</p>
 
@@ -317,7 +322,7 @@
         <button class="nav-btn prev-btn btn btn--quiet" data-step="2">
           <i data-icon="arrow-left"></i> Zpět
         </button>
-        <button class="nav-btn next-btn btn btn--quiet" data-step="2">
+        <button id="details-next-btn" class="nav-btn next-btn btn btn--quiet" data-step="2">
           Dokončení <i data-icon="arrow-right"></i>
         </button>
       </div>

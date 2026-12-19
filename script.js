@@ -28,19 +28,29 @@ let productIdWidth = 2;       // šířka číselné části pro doplnění nul
    "live"  = produkt fotím právě teď
    "retro" = fotky už mám v mobilu a produkty
              zadávám zpětně (s vlastním datem)
+   "quick" = rychlé přidání v terénu: jen fotky,
+             název, umístění a poznámka. Produkt se
+             hned uloží do databáze jako „K dokončení“
+             a cenu s kategorií doplním v dashboardu.
 -----------------------------------*/
 let entryMode = "live";
 let retroDateStr = ""; // YYYY-MM-DD; prázdné = doplní se z data fotky
 
-// Fotky: při focení jsou povinné 3, ve zpětném režimu stačí 1.
+// Fotky: při focení jsou povinné 3, ve zpětném a rychlém režimu stačí 1.
 // Nad povinný počet jde přidat další, až do MAX_PHOTOS.
 const BASE_PHOTOS = 3;
 const MAX_PHOTOS = window.MAX_PHOTOS;
 function minPhotosRequired() {
-  return isRetroMode() ? 1 : BASE_PHOTOS;
+  return isRetroMode() || isQuickMode() ? 1 : BASE_PHOTOS;
 }
 function isRetroMode() {
   return entryMode === "retro";
+}
+function isQuickMode() {
+  return entryMode === "quick";
+}
+function normalizeEntryMode(mode) {
+  return mode === "retro" || mode === "quick" ? mode : "live";
 }
 
 /* ---------------------------------
@@ -70,6 +80,7 @@ const notePreview = document.getElementById("note-preview");
 
 const modeLiveRadio = document.getElementById("mode-live");
 const modeRetroRadio = document.getElementById("mode-retro");
+const modeQuickRadio = document.getElementById("mode-quick");
 const retroDateField = document.getElementById("retro-date-field");
 const retroDateInput = document.getElementById("retro-date");
 const retroBadge = document.getElementById("retro-badge");
@@ -199,11 +210,29 @@ function updateDailyCountDisplay() {
       dailyCount++;
     }
   });
+  if (isQuickMode()) {
+    const quickText = window.pluralCz(quickCountToday(), "produkt", "produkty", "produktů");
+    dailyCountElem.textContent = `Dnes rychle uloženo: ${quickText}`;
+    return;
+  }
   const countText = window.pluralCz(dailyCount, "produkt", "produkty", "produktů");
   dailyCountElem.textContent =
     isRetroMode() && retroDateStr
       ? `K datu ${formatDateCz(dateStr)} přidáno: ${countText}`
       : `Dnes přidáno: ${countText}`;
+}
+
+// Počítadlo rychle uložených produktů (ty jdou rovnou do databáze,
+// v lokálním seznamu nejsou) – drží se jen pro dnešek.
+function quickCountToday() {
+  const saved = JSON.parse(localStorage.getItem("quickCountState") || "null");
+  return saved && saved.date === getTodayDateString() ? saved.count || 0 : 0;
+}
+function bumpQuickCount() {
+  localStorage.setItem(
+    "quickCountState",
+    JSON.stringify({ date: getTodayDateString(), count: quickCountToday() + 1 })
+  );
 }
 
 // Zobrazí dříve použitá umístění (štítky pod polem)
@@ -236,9 +265,18 @@ function saveEntryModeState() {
 // Popisky a viditelnost prvků podle zvoleného režimu
 function applyEntryModeUI() {
   const retro = isRetroMode();
+  const quick = isQuickMode();
 
-  if (modeLiveRadio) modeLiveRadio.checked = !retro;
+  if (modeLiveRadio) modeLiveRadio.checked = entryMode === "live";
   if (modeRetroRadio) modeRetroRadio.checked = retro;
+  if (modeQuickRadio) modeQuickRadio.checked = quick;
+
+  // Rychlý režim: cena, kategorie, doprava a topování se doplní doma.
+  document.querySelectorAll(".full-only").forEach((el) => el.classList.toggle("is-hidden", quick));
+  const addText = document.getElementById("add-product-text");
+  if (addText) addText.textContent = quick ? "Uložit a další" : "Přidat produkt";
+  const detailsNext = document.getElementById("details-next-btn");
+  if (detailsNext) detailsNext.classList.toggle("is-hidden", quick);
   if (retroDateField) retroDateField.classList.toggle("is-hidden", !retro);
   if (retroDateInput) {
     retroDateInput.max = getTodayDateString();
@@ -267,6 +305,12 @@ function applyEntryModeUI() {
         (retroDateStr
           ? `<span>Zpětné zadání – produkt se uloží k datu <strong>${formatDateCz(retroDateStr)}</strong>.</span>`
           : "<span>Zpětné zadání – datum se doplní podle první fotky.</span>");
+    } else if (quick) {
+      retroBadge.classList.remove("is-hidden");
+      retroBadge.innerHTML =
+        window.icon("zap") +
+        "<span>Rychlé přidání – produkt se uloží jako <strong>K dokončení</strong>. " +
+        "Cenu a kategorii doplníš v dashboardu.</span>";
     } else {
       retroBadge.classList.add("is-hidden");
       retroBadge.innerHTML = "";
@@ -278,7 +322,7 @@ function applyEntryModeUI() {
 }
 
 function setEntryMode(mode, { silent = false } = {}) {
-  entryMode = mode === "retro" ? "retro" : "live";
+  entryMode = normalizeEntryMode(mode);
   if (!isRetroMode()) retroDateStr = "";
   saveEntryModeState();
   applyEntryModeUI();
@@ -286,7 +330,9 @@ function setEntryMode(mode, { silent = false } = {}) {
     updateStatus(
       isRetroMode()
         ? "Zpětné zadání zapnuto – vyber datum a pak fotky z galerie."
-        : "Režim focení v reálném čase."
+        : isQuickMode()
+          ? "Rychlé přidání – jen fotky, název a poznámka. Zbytek doplníš v dashboardu."
+          : "Režim focení v reálném čase."
     );
   }
 }
@@ -306,6 +352,7 @@ function initEntryMode() {
     const param = new URLSearchParams(window.location.search).get("rezim");
     if (param === "zpetne" || param === "retro") mode = "retro";
     if (param === "live" || param === "teď" || param === "ted") mode = "live";
+    if (param === "rychle" || param === "quick") mode = "quick";
   } catch (e) {
     /* starší prohlížeč – ignorujeme */
   }
@@ -313,7 +360,7 @@ function initEntryMode() {
   // 2) jinak poslední použitá volba
   const saved = JSON.parse(localStorage.getItem("entryModeState") || "null");
   if (!mode && saved && saved.mode) mode = saved.mode;
-  entryMode = mode === "retro" ? "retro" : "live";
+  entryMode = normalizeEntryMode(mode);
   retroDateStr = isRetroMode() && saved && saved.date ? saved.date : "";
 
   applyEntryModeUI();
@@ -327,6 +374,11 @@ if (modeLiveRadio) {
 if (modeRetroRadio) {
   modeRetroRadio.addEventListener("change", () => {
     if (modeRetroRadio.checked) setEntryMode("retro");
+  });
+}
+if (modeQuickRadio) {
+  modeQuickRadio.addEventListener("change", () => {
+    if (modeQuickRadio.checked) setEntryMode("quick");
   });
 }
 if (retroDateInput) {
@@ -869,9 +921,76 @@ categoryCloseBtn.addEventListener("click", () => {
 });
 
 /* ---------------------------------
+   Podoba produktu z appky (pole pro export do Aukra)
+   – společná pro běžné i rychlé přidání.
+   entityId se nedává tady: export ho čísluje
+   v každém souboru 1…N (export.js).
+-----------------------------------*/
+function rememberLocation(location) {
+  if (!location) return;
+  const locationHistory = JSON.parse(localStorage.getItem("locationHistory")) || [];
+  if (!locationHistory.includes(location)) {
+    locationHistory.push(location);
+    localStorage.setItem("locationHistory", JSON.stringify(locationHistory));
+  }
+}
+
+function getRoundedISODate() {
+  const d = new Date();
+  d.setUTCMinutes(0, 0, 0);
+  d.setUTCHours(d.getUTCHours() + 1);
+  return d.toISOString().replace(".000Z", "Z");
+}
+
+function buildAppProduct({
+  productId, name, location, note, photoUrls,
+  categoryId = null, price = null, shippingId = window.SHIPPING_ID,
+  priorityListing = false, boldTitle = false, highlight = false
+}) {
+  return {
+    name: `${name.toUpperCase()} | ${productId}`,
+    language: "cs-CZ",
+    extId: `${location} | ${productId}`,
+    categoryId,
+    // Šablona popisu je v description.js; poznámka se do ní vloží jako první sekce.
+    description: window.buildProductDescription(note),
+    auctionPriceAmount: price,
+    auctionPriceCurrency: "CZK",
+    buyNowPriceAmount: 0,
+    buyNowPriceCurrency: "CZK",
+    quantity: 1,
+    quantityUnit: "pieces",
+    startingAt: getRoundedISODate(),
+    duration: 7,
+    reexposeType: 0,
+    location: JSON.stringify({
+      countryCode: "CZ",
+      postCode: "789 01",
+      city: "Zvole"
+    }),
+    shippingTemplateId: shippingId,
+    shippingPayer: "buyer",
+    images: photoUrls.join(" "),
+    bestOffer: 1,
+    onlyVerifiedBuyersEnabledOverride: 0,
+    attributes: JSON.stringify(),
+    priorityListing,
+    boldTitle,
+    highlight,
+    dateAdded: getEffectiveDateString(),
+    createdAt: getEffectiveCreatedAtISO(),
+    entryMode: entryMode,
+    productId: productId,
+    locationName: location,
+    note: note
+  };
+}
+
+/* ---------------------------------
    Přidání produktu
 -----------------------------------*/
 async function addProduct() {
+  if (isQuickMode()) return addQuickProduct();
   let valid = true;
   const name = document.getElementById('product-name').value.trim();
   const price = document.getElementById('product-price').value.trim();
@@ -938,69 +1057,24 @@ async function addProduct() {
       updateStatus(`Nahrán obrázek ${i + 1}/${photos.length}...`, "progress");
     }
 
-    // Uložení umístění do localStorage (kvůli historii)
-    if (location) {
-      let locationHistory = JSON.parse(localStorage.getItem("locationHistory")) || [];
-      if (!locationHistory.includes(location)) {
-        locationHistory.push(location);
-        localStorage.setItem("locationHistory", JSON.stringify(locationHistory));
-      }
-    }
-
-    // entityId se nedává tady: export ho čísluje v každém souboru 1…N (export.js).
-
-    function getRoundedISODate() {
-      let d = new Date();
-      d.setUTCMinutes(0, 0, 0);
-      d.setUTCHours(d.getUTCHours() + 1);
-      return d.toISOString().replace(".000Z", "Z");
-    }
-
-    // Šablona popisu je v description.js; poznámka se do ní vloží jako první sekce.
-    const productDescription = window.buildProductDescription(note);
+    rememberLocation(location);
 
     const productId = currentProductId;
-    const formattedName = `${name.toUpperCase()} | ${productId}`;
     // U zpětného zadání se uloží vybrané datum, jinak dnešek.
     const addedDateStr = getEffectiveDateString();
-    const createdAtIso = getEffectiveCreatedAtISO();
-
-    const product = {
-      name: formattedName,
-      language: "cs-CZ",
-      extId: `${location} | ${productId}`,
+    const product = buildAppProduct({
+      productId,
+      name,
+      location,
+      note,
+      photoUrls,
       categoryId: parseInt(categoryId),
-      description: productDescription,
-      auctionPriceAmount: parseInt(price),
-      auctionPriceCurrency: "CZK",
-      buyNowPriceAmount: 0,
-      buyNowPriceCurrency: "CZK",
-      quantity: 1,
-      quantityUnit: "pieces",
-      startingAt: getRoundedISODate(),
-      duration: 7,
-      reexposeType: 0,
-      location: JSON.stringify({
-        countryCode: "CZ",
-        postCode: "789 01",
-        city: "Zvole"
-      }),
-      shippingTemplateId: parseInt(shippingId),
-      shippingPayer: "buyer",
-      images: photoUrls.join(" "),
-      bestOffer: 1,
-      onlyVerifiedBuyersEnabledOverride: 0,
-      attributes: JSON.stringify(),
+      price: parseInt(price),
+      shippingId: parseInt(shippingId),
       priorityListing: document.getElementById("promo-priority").checked,
       boldTitle: document.getElementById("promo-bold").checked,
-      highlight: document.getElementById("promo-highlight").checked,
-      dateAdded: addedDateStr,
-      createdAt: createdAtIso,
-      entryMode: entryMode,
-      productId: productId,
-      locationName: location,
-      note: note
-    };
+      highlight: document.getElementById("promo-highlight").checked
+    });
 
     let products = JSON.parse(localStorage.getItem("products")) || [];
     products.push(product);
@@ -1019,6 +1093,113 @@ async function addProduct() {
     );
   } catch (error) {
     updateStatus(`Chyba při nahrávání fotek: ${error.message}`, "error");
+  } finally {
+    addBtn.classList.remove("is-loading");
+  }
+}
+
+/* ---------------------------------
+   Rychlé přidání (režim „Rychle“)
+   Jen fotky, název, umístění a poznámka. Produkt
+   se hned zapíše do databáze s draft: true – v
+   dashboardu ho najdeš ve frontě „K dokončení“,
+   kde doplníš cenu a kategorii. Do exportu se
+   nedostane, dokud není dokončený.
+-----------------------------------*/
+// Po chybě zápisu (síť) se už nahrané fotky při dalším pokusu nenahrávají znovu.
+let quickUpload = null; // { files: [...], urls: [...] }
+
+async function addQuickProduct() {
+  const name = document.getElementById("product-name").value.trim();
+  const location = document.getElementById("product-location").value.trim();
+  const noteResult = buildNoteFromForm();
+
+  clearFieldError("product-name");
+  let valid = true;
+  if (!name) {
+    showFieldError("product-name", "Zadej název produktu!");
+    valid = false;
+  }
+  if (!showNoteErrors(noteResult)) valid = false;
+  if (!valid) {
+    updateStatus(name ? "Doplň poznámku, nebo zvol „Bez poznámky“." : "Doplň název produktu.", "warning");
+    const firstError = productDetailsSection.querySelector(".input-error, .error-message:not(:empty)");
+    const target = firstError && firstError.closest(".field");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  if (photos.length < minPhotosRequired()) {
+    updateStatus("Nafoť aspoň jednu fotku produktu!", "warning");
+    return;
+  }
+  if (!window.db) {
+    updateStatus("Rychlé přidání ukládá rovnou do databáze – Firebase není nastaven.", "error");
+    return;
+  }
+
+  const addBtn = document.getElementById("add-product-btn");
+  addBtn.classList.add("is-loading");
+  progressBar.classList.remove("is-hidden");
+
+  try {
+    const productId = currentProductId;
+    const col = window.db.collection("products");
+
+    // Pojistka: ID mohl mezitím dostat produkt z jiného zařízení.
+    const existing = await col.doc(productId).get();
+    if (existing.exists) {
+      updateStatus(
+        `ID ${productId} už v databázi je. Vrať se na první krok a pokračuj od dalšího volného ID.`,
+        "error"
+      );
+      return;
+    }
+
+    const sameFiles =
+      quickUpload &&
+      quickUpload.files.length === photos.length &&
+      quickUpload.files.every((f, i) => f === photos[i]);
+    let photoUrls;
+    if (sameFiles) {
+      photoUrls = quickUpload.urls;
+      progressBar.value = 100;
+    } else {
+      photoUrls = [];
+      progressBar.value = 0;
+      for (let i = 0; i < photos.length; i++) {
+        updateStatus(`Nahrávám obrázek ${i + 1}/${photos.length}...`, "progress");
+        photoUrls.push(await window.uploadImageToCloudinary(photos[i], i + 1));
+        progressBar.value = Math.round(((i + 1) / photos.length) * 100);
+      }
+      quickUpload = { files: photos.slice(), urls: photoUrls };
+    }
+
+    updateStatus("Ukládám do databáze…", "progress");
+    const product = buildAppProduct({
+      productId,
+      name,
+      location,
+      note: noteResult.text,
+      photoUrls
+    });
+    await col.doc(productId).set(
+      Object.assign(productToFirestoreDoc(product, null), { draft: true })
+    );
+
+    quickUpload = null;
+    rememberLocation(location);
+    bumpQuickCount();
+    advanceProductId();
+    resetProductForm();
+    ["product-name", "product-location"].forEach((id) => renderInputHistory(id));
+    showStep(1);
+    updateDailyCountDisplay();
+    updateStatus(
+      `${productId} uložen ke zpracování. Nafoť další produkt (${currentProductId}).`,
+      "success"
+    );
+  } catch (error) {
+    updateStatus(`Uložení selhalo: ${error.message || error}. Zkus to znovu.`, "error");
   } finally {
     addBtn.classList.remove("is-loading");
   }
@@ -1193,6 +1374,35 @@ async function uploadExportFile(file) {
    Když Firebase není nastaven, tiše se přeskočí
    a appka dál funguje jen s exportem.
 -----------------------------------*/
+// Produkt z appky → dokument v databázi (sloupce pro dashboard + "raw").
+function productToFirestoreDoc(p, excelUrl) {
+  return {
+    product_id: p.productId || null,
+    name: p.name,
+    price: p.auctionPriceAmount,
+    location: p.locationName || null,
+    ext_id: p.extId,
+    category_id: p.categoryId,
+    shipping_template_id: window.normalizeShippingId(p.shippingTemplateId),
+    images: p.images,
+    image_list: p.images ? p.images.split(" ").filter(Boolean) : [],
+    priority_listing: !!p.priorityListing,
+    bold_title: !!p.boldTitle,
+    highlight: !!p.highlight,
+    description: p.description,
+    excel_url: excelUrl || null,
+    note: p.note || null,
+    sold: false,
+    sold_at: null,
+    raw: p, // celý produkt pro pozdější re-export ve formátu pro Aukro
+    date_added: p.dateAdded,
+    // U zpětně zadaných produktů je to datum, které si uživatel vybral,
+    // ať je v dashboardu produkt vidět u správného dne.
+    created_at: p.createdAt || new Date().toISOString(),
+    entry_mode: p.entryMode || "live"
+  };
+}
+
 async function syncProductsToFirestore(products, excelUrl) {
   if (!window.db) {
     updateStatus("Firebase není nastaven – import do dashboardu přeskočen.");
@@ -1223,31 +1433,7 @@ async function syncProductsToFirestore(products, excelUrl) {
       const batch = window.db.batch();
       toWrite.forEach((p) => {
         const ref = p.productId ? col.doc(p.productId) : col.doc();
-        batch.set(ref, {
-          product_id: p.productId || null,
-          name: p.name,
-          price: p.auctionPriceAmount,
-          location: p.locationName || null,
-          ext_id: p.extId,
-          category_id: p.categoryId,
-          shipping_template_id: window.normalizeShippingId(p.shippingTemplateId),
-          images: p.images,
-          image_list: p.images ? p.images.split(" ").filter(Boolean) : [],
-          priority_listing: !!p.priorityListing,
-          bold_title: !!p.boldTitle,
-          highlight: !!p.highlight,
-          description: p.description,
-          excel_url: excelUrl || null,
-          note: p.note || null,
-          sold: false,
-          sold_at: null,
-          raw: p, // celý produkt pro pozdější re-export ve formátu pro Aukro
-          date_added: p.dateAdded,
-          // U zpětně zadaných produktů je to datum, které si uživatel vybral,
-          // ať je v dashboardu produkt vidět u správného dne.
-          created_at: p.createdAt || new Date().toISOString(),
-          entry_mode: p.entryMode || "live"
-        });
+        batch.set(ref, productToFirestoreDoc(p, excelUrl));
       });
       await batch.commit();
     }
